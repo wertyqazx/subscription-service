@@ -58,13 +58,16 @@
     .calendar { width: 32px; height: 32px; display: grid; place-items: center; background: #f1ebfe; color: #5d3cb9; border-radius: 9px; }
     .calendar i { width: 15px; height: 14px; border: 2px solid currentColor; border-radius: 3px; position: relative; }
     .calendar i::before { content: ""; position: absolute; inset: 3px 0 auto; border-top: 1px solid currentColor; }
-    #next-name { display: block; overflow-wrap: anywhere; font-size: 26px; line-height: 1.13; letter-spacing: -.035em; font-weight: 740; }
+    #next-date { display: block; font-size: 25px; line-height: 1.14; letter-spacing: -.035em; font-weight: 740; }
+    #next-payments { padding: 0; margin: 8px 0 0; list-style: none; display: grid; gap: 5px; }
+    .next-payment { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; overflow-wrap: anywhere; font-size: 14px; color: var(--muted); }
+    .next-payment strong { font-weight: 680; color: #231d35; }
     #next-detail { margin-top: 6px; color: var(--muted); font-size: 14px; }
     .list-panel { background: white; border: 1px solid var(--line); border-radius: 19px; overflow: hidden; }
     .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 19px 23px; }
     h2 { line-height: 1.18; font-size: 21px; letter-spacing: -.025em; }
     #list-count { color: var(--muted); font-size: 13px; }
-    .columns, .subscription { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, .7fr) minmax(0, 1.12fr) minmax(0, .85fr); align-items: center; gap: 15px; padding-inline: 23px; }
+    .columns, .subscription { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .58fr) minmax(0, 1.12fr) minmax(0, .8fr) minmax(0, .72fr); align-items: center; gap: 14px; padding-inline: 23px; }
     .columns { padding-block: 10px; border-top: 1px solid var(--line); background: #faf9fc; color: var(--muted); font-size: 12px; font-weight: 650; }
     .subscription { min-height: 74px; padding-block: 11px; border-top: 1px solid #eeebf3; font-size: 14px; }
     #subscription-list { padding: 0; margin: 0; list-style: none; }
@@ -77,6 +80,13 @@
     .secondary { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.3; }
     .date-note { color: #8b4725; font-weight: 670; }
     .date-note.today { color: #5738a1; }
+    .paid-note { color: #1c624b; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 3px 9px; }
+    .row-button { color: #5634a6; background: #f5f0fc; border: 0; border-radius: 6px; padding: 6px 8px; text-align: left; font-size: 12px; font-weight: 680; }
+    .row-button:hover { background: #ebe1fa; }
+    .row-button.delete { color: #923521; background: #fff0ec; }
+    .row-button.delete:hover { background: #f9dfd8; }
+    .row-button.pay { margin-top: 6px; }
     .tag { display: inline-block; padding: 5px 8px; color: #514963; background: #f1eef5; border-radius: 6px; line-height: 1.3; font-size: 12px; }
     .tag.active { color: #1c624b; background: #e9f6ef; }
     .tag.rare { color: #754615; background: #fcf1de; }
@@ -98,7 +108,9 @@
     .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; margin-top: 16px; }
     .quiet { border: 1px solid var(--line); background: #fff; color: var(--muted); min-height: 42px; border-radius: 9px; padding: 8px 13px; }
     .quiet:hover, .close:hover { background: #eee9f5; }
-    #confirmation p { color: var(--muted); line-height: 1.45; }
+    #confirmation p, #entry-action-detail { color: var(--muted); line-height: 1.45; }
+    .danger { background: #a73f2d; }
+    .danger:hover { background: #893222; }
     #notice { position: fixed; right: 20px; bottom: 20px; z-index: 2; max-width: calc(100vw - 40px); background: #30205d; color: white; box-shadow: 0 4px 20px #21173422; padding: 11px 16px; border-radius: 8px; font-size: 14px; }
     @media (max-width: 730px) {
       .shell { width: calc(100% - 32px); }
@@ -112,6 +124,7 @@
       .service { grid-column: 1; grid-row: 1; }
       .subscription-price { grid-column: 2; grid-row: 1; text-align: right; }
       .tag { justify-self: end; }
+      .row-actions { grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -119,7 +132,7 @@
   <header class="topbar">
     <div class="shell">
       <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>Подписки</div>
-      <span class="demo-tag">Демо · v1</span>
+      <span class="demo-tag">Демо · v2</span>
     </div>
   </header>
   <main class="shell">
@@ -145,12 +158,12 @@
       </div>
       <div class="next-card">
         <div class="card-heading"><h2 class="card-label">Ближайшая дата оплаты</h2><span class="calendar" aria-hidden="true"><i></i></span></div>
-        <div><strong id="next-name"></strong><p id="next-detail"></p></div>
+        <div><time id="next-date"></time><ul id="next-payments" aria-label="Платежи на ближайшую дату"></ul><p id="next-detail" hidden></p></div>
       </div>
     </section>
     <section class="list-panel" aria-labelledby="list-title">
       <div class="list-heading"><h2 id="list-title">Список подписок</h2><span id="list-count"></span></div>
-      <div class="columns" aria-hidden="true"><span>Подписка</span><span>Стоимость</span><span>Следующий платёж</span><span>Использование</span></div>
+      <div class="columns" aria-hidden="true"><span>Подписка</span><span>Стоимость</span><span>Следующий платёж</span><span>Использование</span><span>Действия</span></div>
       <ul id="subscription-list" aria-label="Подписки по дате следующего платежа"></ul>
       <p id="empty" class="empty" hidden>Список пуст. Добавьте подписку, чтобы увидеть её здесь.</p>
     </section>
@@ -173,6 +186,12 @@
       <div class="dialog-actions"><button type="button" id="cancel-add" class="quiet">Отмена</button><button id="save-subscription" class="primary" type="submit">Сохранить подписку</button></div>
     </form>
   </dialog>
+  <dialog id="entry-action" aria-labelledby="entry-action-title">
+    <div class="dialog-heading"><h2 id="entry-action-title"></h2></div>
+    <p id="entry-action-detail"></p>
+    <p id="entry-action-error" class="banner" role="alert" hidden></p>
+    <div class="dialog-actions"><button id="cancel-entry-action" class="quiet" type="button" autofocus>Отмена</button><button id="confirm-entry-action" class="primary" type="button"></button></div>
+  </dialog>
   <dialog id="confirmation" aria-labelledby="reset-title">
     <div class="dialog-heading"><h2 id="reset-title">Восстановить демоданные?</h2></div>
     <p>Добавленные здесь записи будут удалены. В списке снова появятся три исходные подписки.</p>
@@ -194,9 +213,15 @@
     const fields = form.elements;
     const addDialog = $("add-dialog");
     const resetDialog = $("confirmation");
+    const actionDialog = $("entry-action");
+    const confirmAction = $("confirm-entry-action");
     let selectedMonth = new Date();
     let entries = [];
     let noticeTimer;
+    let editedEntry = null;
+    let pendingAction;
+
+    class RecordChanged extends Error {}
 
     function calendarDate(date) {
       const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -221,7 +246,11 @@
         { name: "Ритм", price: 29900, period: "monthly", date: calendarDate(past), status: "rare" },
         { name: "Кадр", price: 44900, period: "monthly", date: calendarDate(now), status: "active" },
         { name: "Облако", price: 199000, period: "yearly", date: calendarDate(nextMonth), status: "active" },
-      ];
+      ].map(newEntry);
+    }
+
+    function newEntry(entry) {
+      return { ...entry, id: crypto.randomUUID(), billingDay: dateValue(entry.date).getDate(), paid: [] };
     }
 
     function parsePrice(value) {
@@ -235,7 +264,14 @@
       return entry && typeof entry.name === "string" && entry.name.trim() && entry.name.length <= 80
         && Number.isSafeInteger(entry.price) && entry.price > 0 && entry.price <= 9999999999
         && Object.hasOwn(periodNames, entry.period) && Object.hasOwn(statusNames, entry.status)
-        && typeof entry.date === "string" && validDate(entry.date);
+        && typeof entry.date === "string" && validDate(entry.date)
+        && (entry.id === undefined || (
+          typeof entry.id === "string" && entry.id.length > 0
+          && Number.isInteger(entry.billingDay) && entry.billingDay >= 1 && entry.billingDay <= 31
+          && Array.isArray(entry.paid) && entry.paid.every((payment) => payment
+            && typeof payment.date === "string" && validDate(payment.date) && payment.date < entry.date
+            && Number.isSafeInteger(payment.price) && payment.price > 0 && payment.price <= 9999999999)
+        ));
     }
 
     function store(records) {
@@ -248,6 +284,11 @@
       if (saved === null) return null;
       const records = JSON.parse(saved);
       if (!Array.isArray(records) || !records.every(validEntry)) throw new Error("Некорректные записи");
+      if (records.some((entry) => entry.id === undefined)) {
+        const migrated = records.map((entry) => entry.id === undefined ? newEntry(entry) : entry);
+        store(migrated);
+        return migrated;
+      }
       return records;
     }
 
@@ -255,6 +296,23 @@
       // Современные браузеры сериализуют изменения между вкладками.
       // При недоступности Web Locks всё равно читаем свежий снимок перед записью.
       return navigator.locks ? navigator.locks.request(storageKey, action) : action();
+    }
+
+    function saveEntry(previous, replacement) {
+      return withStorageLock(() => {
+        const current = readRecords() ?? fixture();
+        if (!previous) {
+          store([...current, replacement]);
+          return;
+        }
+        const index = current.findIndex((entry) => entry.id === previous.id);
+        if (index === -1 || JSON.stringify(current[index]) !== JSON.stringify(previous)) {
+          throw new RecordChanged("Запись уже изменилась. Закройте окно и повторите действие.");
+        }
+        if (replacement) current[index] = replacement;
+        else current.splice(index, 1);
+        store(current);
+      });
     }
 
     async function load() {
@@ -272,7 +330,11 @@
         $("open-add").disabled = true;
         $("month-total").textContent = "—";
         $("month-count").textContent = "Итог недоступен";
-        $("next-name").textContent = "Данные недоступны";
+        $("next-date").hidden = true;
+        $("next-payments").replaceChildren();
+        $("next-detail").textContent = "Данные недоступны";
+        $("next-detail").hidden = false;
+        $("subscription-list").replaceChildren();
       }
     }
 
@@ -287,6 +349,15 @@
       return monthsSinceFirst >= 0 && (entry.period === "monthly" || monthsSinceFirst % 12 === 0);
     }
 
+    function nextDueDate(entry) {
+      const due = dateValue(entry.date);
+      const step = entry.period === "monthly" ? 1 : 12;
+      const next = new Date(due.getFullYear(), due.getMonth() + step, 1);
+      const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+      next.setDate(Math.min(entry.billingDay, lastDay));
+      return calendarDate(next);
+    }
+
     function element(tag, className, content) {
       const node = document.createElement(tag);
       node.className = className;
@@ -298,20 +369,49 @@
       const today = calendarDate(new Date());
       const ordered = [...entries].sort((first, second) => first.date.localeCompare(second.date, "en"));
       const due = ordered.filter((entry) => paymentInMonth(entry, selectedMonth));
-      const total = due.reduce((sum, entry) => sum + entry.price, 0);
+      const month = calendarDate(selectedMonth).slice(0, 7);
+      const paid = ordered.flatMap((entry) => entry.paid).filter((payment) => payment.date.startsWith(month));
+      const total = [...due, ...paid].reduce((sum, item) => sum + item.price, 0);
+      const count = due.length + paid.length;
       $("selected-month").textContent = monthFormatter.format(selectedMonth);
       $("month-total").textContent = currency.format(total / 100);
-      $("month-count").textContent = `${due.length} ${pluralPayments(due.length)} по сохранённым датам`;
-      const upcoming = ordered.find((entry) => entry.date >= today);
-      $("next-name").textContent = upcoming?.name ?? "Нет будущих дат";
-      $("next-detail").textContent = upcoming
-        ? `${dateFormatter.format(dateValue(upcoming.date))} · ${currency.format(upcoming.price / 100)}`
-        : "Проверьте даты в списке.";
+      const paidSummary = paid.length ? ` · оплачено ${paid.length}` : "";
+      $("month-count").textContent = `${count} ${pluralPayments(count)} по сохранённым датам${paidSummary}`;
+      renderUpcoming(ordered, today);
       $("list-count").textContent = `Записей: ${entries.length}`;
       $("subscription-list").replaceChildren(...ordered.map((entry, index) => subscriptionRow(entry, index, today)));
       $("empty").hidden = entries.length !== 0;
       $("storage-error").hidden = true;
       $("open-add").disabled = false;
+    }
+
+    function renderUpcoming(ordered, today) {
+      const date = ordered.find((entry) => entry.date >= today)?.date;
+      const time = $("next-date");
+      time.hidden = !date;
+      $("next-detail").hidden = Boolean(date);
+      if (date) {
+        time.dateTime = date;
+        time.textContent = dateFormatter.format(dateValue(date));
+      } else {
+        time.removeAttribute("datetime");
+        time.textContent = "";
+        $("next-detail").textContent = "Ближайших платежей нет. Проверьте даты в списке.";
+      }
+      const items = ordered.filter((entry) => entry.date === date).map((entry) => {
+        const item = element("li", "next-payment");
+        item.append(element("strong", "", entry.name), element("span", "", currency.format(entry.price / 100)));
+        return item;
+      });
+      $("next-payments").replaceChildren(...items);
+    }
+
+    function rowButton(label, description, modifier, handler) {
+      const button = element("button", `row-button ${modifier}`, label);
+      button.type = "button";
+      button.setAttribute("aria-label", description);
+      button.addEventListener("click", handler);
+      return button;
     }
 
     function subscriptionRow(entry, index, today) {
@@ -328,7 +428,17 @@
       date.append(time);
       if (entry.date < today) date.append(element("span", "secondary date-note", "Дата оплаты прошла — проверьте платёж"));
       if (entry.date === today) date.append(element("span", "secondary date-note today", "Оплата сегодня"));
-      row.append(service, price, date, element("span", `tag ${entry.status}`, statusNames[entry.status]));
+      const lastPaid = entry.paid.at(-1);
+      if (lastPaid) date.append(element("span", "secondary paid-note", `Отмечена оплата за ${dateFormatter.format(dateValue(lastPaid.date))}`));
+      if (entry.date <= today) {
+        date.append(rowButton("Отметить оплату", `Отметить оплату: ${entry.name}`, "pay", () => openEntryAction(entry, "pay")));
+      }
+      const actions = element("div", "row-actions");
+      actions.append(
+        rowButton("Изменить", `Изменить подписку: ${entry.name}`, "", () => openForm(entry)),
+        rowButton("Удалить", `Удалить подписку: ${entry.name}`, "delete", () => openEntryAction(entry, "delete")),
+      );
+      row.append(service, price, date, element("span", `tag ${entry.status}`, statusNames[entry.status]), actions);
       return row;
     }
 
@@ -349,21 +459,46 @@
       $(`err-${name}`).textContent = message;
     }
 
-    $("prev-month").addEventListener("click", () => changeMonth(-1));
-    $("next-month").addEventListener("click", () => changeMonth(1));
-    $("open-add").addEventListener("click", () => {
+    function openForm(entry = null) {
+      editedEntry = entry;
       form.reset();
       for (const name of ["name", "price", "date"]) fieldError(name);
       $("form-error").hidden = true;
-      fields.date.value = calendarDate(new Date());
+      $("add-title").textContent = entry ? "Изменить подписку" : "Добавить подписку";
+      $("save-subscription").textContent = entry ? "Сохранить изменения" : "Сохранить подписку";
+      fields.date.value = entry?.date ?? calendarDate(new Date());
+      if (entry) {
+        fields.namedItem("name").value = entry.name;
+        fields.price.value = String(entry.price / 100).replace(".", ",");
+        fields.period.value = entry.period;
+        fields.status.value = entry.status;
+      }
       addDialog.showModal();
-    });
+    }
+
+    function openEntryAction(entry, action) {
+      const deleting = action === "delete";
+      pendingAction = { entry, deleting };
+      $("entry-action-title").textContent = deleting ? "Удалить подписку?" : "Подтвердить оплату?";
+      $("entry-action-detail").textContent = deleting
+        ? `Запись «${entry.name}» и её отметки об оплате будут удалены из списка. Подписку у поставщика это не отменяет.`
+        : `Отметить ${currency.format(entry.price / 100)} за ${dateFormatter.format(dateValue(entry.date))} по подписке «${entry.name}»? Следующая дата будет рассчитана по её периоду.`;
+      $("entry-action-error").hidden = true;
+      confirmAction.textContent = deleting ? "Удалить запись" : "Подтвердить оплату";
+      confirmAction.classList.toggle("danger", deleting);
+      actionDialog.showModal();
+    }
+
+    $("prev-month").addEventListener("click", () => changeMonth(-1));
+    $("next-month").addEventListener("click", () => changeMonth(1));
+    $("open-add").addEventListener("click", () => openForm());
     $("close-add").addEventListener("click", () => addDialog.close());
     $("cancel-add").addEventListener("click", () => addDialog.close());
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const save = $("save-subscription");
       if (save.disabled) return;
+      $("form-error").hidden = true;
       const entry = {
         name: fields.namedItem("name").value.trim(),
         price: parsePrice(fields.price.value),
@@ -376,6 +511,10 @@
         price: entry.price ? "" : "Введите сумму больше 0, до 8 цифр и не более двух знаков после запятой.",
         date: validDate(entry.date) ? "" : "Укажите корректную дату следующего платежа.",
       };
+      const lastPaid = editedEntry?.paid.at(-1);
+      if (!errors.date && lastPaid && entry.date <= lastPaid.date) {
+        errors.date = "Укажите дату позже последнего отмеченного платежа.";
+      }
       for (const [name, message] of Object.entries(errors)) fieldError(name, message);
       const firstInvalid = Object.keys(errors).find((name) => errors[name]);
       if (firstInvalid) {
@@ -384,12 +523,15 @@
       }
       save.disabled = true;
       try {
-        await withStorageLock(() => {
-          const current = readRecords() ?? fixture();
-          store([...current, entry]);
-        });
-      } catch {
-        $("form-error").textContent = "Запись не сохранена. Проверьте, что браузер разрешает локальное хранение, и повторите попытку.";
+        const sameSchedule = editedEntry?.date === entry.date && editedEntry.period === entry.period;
+        const replacement = editedEntry
+          ? { ...editedEntry, ...entry, billingDay: sameSchedule ? editedEntry.billingDay : dateValue(entry.date).getDate() }
+          : newEntry(entry);
+        await saveEntry(editedEntry, replacement);
+      } catch (error) {
+        $("form-error").textContent = error instanceof RecordChanged
+          ? error.message
+          : "Запись не сохранена. Проверьте, что браузер разрешает локальное хранение, и повторите попытку.";
         $("form-error").hidden = false;
         return;
       } finally {
@@ -397,7 +539,32 @@
       }
       render();
       addDialog.close();
-      announce("Подписка сохранена");
+      announce(editedEntry ? "Изменения сохранены" : "Подписка сохранена");
+    });
+    $("cancel-entry-action").addEventListener("click", () => actionDialog.close());
+    confirmAction.addEventListener("click", async () => {
+      if (confirmAction.disabled) return;
+      const { entry, deleting } = pendingAction;
+      confirmAction.disabled = true;
+      $("entry-action-error").hidden = true;
+      try {
+        const replacement = deleting ? null : {
+          ...entry,
+          date: nextDueDate(entry),
+          paid: [...entry.paid, { date: entry.date, price: entry.price }],
+        };
+        await saveEntry(entry, replacement);
+        render();
+        actionDialog.close();
+        announce(deleting ? "Подписка удалена" : "Оплата отмечена");
+      } catch (error) {
+        $("entry-action-error").textContent = error instanceof RecordChanged
+          ? error.message
+          : "Сохранить изменение не удалось. Повторите попытку.";
+        $("entry-action-error").hidden = false;
+      } finally {
+        confirmAction.disabled = false;
+      }
     });
     $("open-reset").addEventListener("click", () => resetDialog.showModal());
     $("cancel-reset").addEventListener("click", () => resetDialog.close());

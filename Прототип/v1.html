@@ -119,7 +119,7 @@
   <header class="topbar">
     <div class="shell">
       <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>Подписки</div>
-      <span class="demo-tag">Архив · до исправления</span>
+      <span class="demo-tag">Демо · v1</span>
     </div>
   </header>
   <main class="shell">
@@ -170,7 +170,7 @@
       <label class="field"><span>Дата следующего платежа</span><input name="date" type="date" min="1900-01-01" max="9999-12-31" aria-describedby="err-date" required><span class="field-error" id="err-date"></span></label>
       <label class="field"><span>Статус использования</span><select name="status" required><option value="active">Активно используется</option><option value="rare">Редко используется</option><option value="unused">Не используется</option></select></label>
       <p id="form-error" class="banner" role="alert" hidden></p>
-      <div class="dialog-actions"><button type="button" id="cancel-add" class="quiet">Отмена</button><button class="primary" type="submit">Сохранить подписку</button></div>
+      <div class="dialog-actions"><button type="button" id="cancel-add" class="quiet">Отмена</button><button id="save-subscription" class="primary" type="submit">Сохранить подписку</button></div>
     </form>
   </dialog>
   <dialog id="confirmation" aria-labelledby="reset-title">
@@ -182,7 +182,7 @@
   <script>
     "use strict";
 
-    const storageKey = "subscription-seminar.v1";
+    const storageKey = "subscription-seminar.baseline-v1";
     const periodNames = { monthly: "Ежемесячно", yearly: "Ежегодно" };
     const statusNames = { active: "Активно используется", rare: "Редко используется", unused: "Не используется" };
     const currency = new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -243,18 +243,30 @@
       entries = records;
     }
 
-    function load() {
+    function readRecords() {
+      const saved = localStorage.getItem(storageKey);
+      if (saved === null) return null;
+      const records = JSON.parse(saved);
+      if (!Array.isArray(records) || !records.every(validEntry)) throw new Error("Некорректные записи");
+      return records;
+    }
+
+    function withStorageLock(action) {
+      // Современные браузеры сериализуют изменения между вкладками.
+      // При недоступности Web Locks всё равно читаем свежий снимок перед записью.
+      return navigator.locks ? navigator.locks.request(storageKey, action) : action();
+    }
+
+    async function load() {
       try {
-        const saved = localStorage.getItem(storageKey);
-        if (saved === null) {
-          store(fixture());
-        } else {
-          const records = JSON.parse(saved);
-          if (!Array.isArray(records) || !records.every(validEntry)) throw new Error("Некорректные записи");
-          entries = records;
-        }
+        await withStorageLock(() => {
+          const records = readRecords();
+          if (records === null) store(fixture());
+          else entries = records;
+        });
         render();
       } catch {
+        $("selected-month").textContent = monthFormatter.format(selectedMonth);
         $("storage-error").textContent = "Не удалось открыть локальные записи. Включите хранение данных и обновите страницу. Если данные повреждены, восстановите демоданные.";
         $("storage-error").hidden = false;
         $("open-add").disabled = true;
@@ -348,8 +360,10 @@
     });
     $("close-add").addEventListener("click", () => addDialog.close());
     $("cancel-add").addEventListener("click", () => addDialog.close());
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      const save = $("save-subscription");
+      if (save.disabled) return;
       const entry = {
         name: fields.namedItem("name").value.trim(),
         price: parsePrice(fields.price.value),
@@ -368,12 +382,18 @@
         fields.namedItem(firstInvalid).focus();
         return;
       }
+      save.disabled = true;
       try {
-        store([...entries, entry]);
+        await withStorageLock(() => {
+          const current = readRecords() ?? fixture();
+          store([...current, entry]);
+        });
       } catch {
         $("form-error").textContent = "Запись не сохранена. Проверьте, что браузер разрешает локальное хранение, и повторите попытку.";
         $("form-error").hidden = false;
         return;
+      } finally {
+        save.disabled = false;
       }
       render();
       addDialog.close();
@@ -381,10 +401,10 @@
     });
     $("open-reset").addEventListener("click", () => resetDialog.showModal());
     $("cancel-reset").addEventListener("click", () => resetDialog.close());
-    $("confirm-reset").addEventListener("click", () => {
+    $("confirm-reset").addEventListener("click", async () => {
       resetDialog.close();
       try {
-        store(fixture());
+        await withStorageLock(() => store(fixture()));
         selectedMonth = new Date();
         render();
         announce("Демоданные восстановлены");
@@ -392,6 +412,9 @@
         $("storage-error").textContent = "Не удалось восстановить демоданные. Проверьте доступность локального хранения.";
         $("storage-error").hidden = false;
       }
+    });
+    window.addEventListener("storage", (event) => {
+      if (event.key === storageKey || event.key === null) load();
     });
     load();
   </script>
